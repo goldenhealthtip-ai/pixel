@@ -32,7 +32,9 @@ button:disabled{opacity:.6;cursor:wait}
 #msg.ok{background:#dcfce7}
 #msg.bad{background:#ffdad6}
 footer,.note{text-align:center;font-size:14px}
-[hidden]{display:none}
+progress{width:100%;height:14px;margin-top:12px;accent-color:var(--blue)}
+#pct{text-align:center;margin:0}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
@@ -57,6 +59,7 @@ footer,.note{text-align:center;font-size:14px}
   </section>
   <p id="msg" role="status" hidden></p>
   <button id="send">ارسال فایل</button>
+  <div id="bar" hidden><progress id="prog" max="100" value="0" aria-label="پیشرفت ارسال"></progress><p id="pct"></p></div>
   <p class="note">فایل شما فقط برای انجام سفارش استفاده می‌شود.</p>
 </form>
 </main>
@@ -73,6 +76,11 @@ function show(text, type) {
   $('msg').textContent = text;
   $('msg').className = type || '';
   $('msg').hidden = false;
+}
+
+function setProgress(p) {
+  $('prog').value = p;
+  $('pct').textContent = 'حدود ' + Math.floor(p).toLocaleString('fa-IR') + '٪';
 }
 
 function render() {
@@ -121,11 +129,23 @@ $('form').onsubmit = async e => {
 
   $('send').disabled = true;
   render();
+  const total = files.reduce((n, f) => n + f.size, 0) || 1;
+  let done = 0;
+  let timer;
+  $('bar').hidden = false;
+  setProgress(0);
   try {
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
-      if (sent.has(f)) continue;
+      if (sent.has(f)) { done += f.size; continue; }
       show('در حال ارسال فایل ' + (i + 1) + ' از ' + files.length + '...');
+      const start = Date.now();
+      const expected = f.size / 100000 + 3;
+      clearInterval(timer);
+      timer = setInterval(() => {
+        const part = 0.95 * (1 - Math.exp(-(Date.now() - start) / 1000 / expected));
+        setProgress((done + f.size * part) / total * 100);
+      }, 300);
       const res = await fetch(URL_EXEC, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -138,14 +158,21 @@ $('form').onsubmit = async e => {
       });
       if (!(await res.json()).ok) throw new Error('upload failed');
       sent.add(f);
+      clearInterval(timer);
+      done += f.size;
+      setProgress(done / total * 100);
     }
+    setProgress(100);
+    $('pct').textContent = '۱۰۰٪';
     show('فایل شما دریافت شد', 'ok');
     files = [];
     sent.clear();
     $('form').reset();
   } catch (err) {
+    $('bar').hidden = true;
     show('ارسال ناموفق بود، دوباره تلاش کنید', 'bad');
   }
+  clearInterval(timer);
   $('send').disabled = false;
   render();
 };
