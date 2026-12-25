@@ -28,12 +28,10 @@ li button{width:auto;min-height:40px;color:#ba1a1a}
 #send{background:var(--blue);color:#fff;border:0;font-weight:600}
 button{cursor:pointer}
 button:disabled{opacity:.6;cursor:wait}
-#msg{padding:12px;border-radius:12px;margin:0 0 12px;background:#efefff}
+#msg{padding:12px;border-radius:12px;margin:0 0 12px;background:#efefff;min-height:52px;text-align:center;font-weight:600;border:1px solid var(--line)}
 #msg.ok{background:#dcfce7}
 #msg.bad{background:#ffdad6}
 footer,.note{text-align:center;font-size:14px}
-progress{width:100%;height:14px;margin-top:12px;accent-color:var(--blue)}
-#pct{text-align:center;margin:0}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -59,7 +57,6 @@ progress{width:100%;height:14px;margin-top:12px;accent-color:var(--blue)}
   </section>
   <p id="msg" role="status" hidden></p>
   <button id="send">ارسال فایل</button>
-  <div id="bar" hidden><progress id="prog" max="100" value="0" aria-label="پیشرفت ارسال"></progress><p id="pct"></p></div>
   <p class="note">فایل شما فقط برای انجام سفارش استفاده می‌شود.</p>
 </form>
 </main>
@@ -73,14 +70,16 @@ let files = [];
 const sent = new Set();
 
 function show(text, type) {
+  $('msg').style.background = '';
   $('msg').textContent = text;
   $('msg').className = type || '';
   $('msg').hidden = false;
 }
 
+let label = '';
 function setProgress(p) {
-  $('prog').value = p;
-  $('pct').textContent = 'حدود ' + Math.floor(p).toLocaleString('fa-IR') + '٪';
+  $('msg').style.background = 'linear-gradient(to left, #9db4ff ' + p + '%, #efefff ' + p + '%)';
+  $('msg').textContent = label + ' (حدود ' + Math.floor(p).toLocaleString('fa-IR') + '٪)';
 }
 
 function render() {
@@ -132,13 +131,13 @@ $('form').onsubmit = async e => {
   const total = files.reduce((n, f) => n + f.size, 0) || 1;
   let done = 0;
   let timer;
-  $('bar').hidden = false;
-  setProgress(0);
   try {
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
       if (sent.has(f)) { done += f.size; continue; }
-      show('در حال ارسال فایل ' + (i + 1) + ' از ' + files.length + '...');
+      label = 'در حال ارسال فایل ' + (i + 1) + ' از ' + files.length;
+      show(label);
+      setProgress(done / total * 100);
       const start = Date.now();
       const expected = f.size / 100000 + 3;
       clearInterval(timer);
@@ -162,14 +161,11 @@ $('form').onsubmit = async e => {
       done += f.size;
       setProgress(done / total * 100);
     }
-    setProgress(100);
-    $('pct').textContent = '۱۰۰٪';
     show('فایل شما دریافت شد', 'ok');
     files = [];
     sent.clear();
     $('form').reset();
   } catch (err) {
-    $('bar').hidden = true;
     show('ارسال ناموفق بود، دوباره تلاش کنید', 'bad');
   }
   clearInterval(timer);
